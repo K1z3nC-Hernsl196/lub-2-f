@@ -1,6 +1,10 @@
 #ifndef ENTITY_H
 #define ENTITY_H
+#include "map.h"
+#define MONSTER_PERCENT 3   // монстры
+#define HEAL_PERCENT    2   // аптечки
 
+Entity* create_entities(Map* m, int* count);
 // типы объектов на карте
 typedef enum {
     ENT_TREE,
