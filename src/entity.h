@@ -3,6 +3,8 @@
 #include "map.h"
 #define MONSTER_PERCENT 3   // монстры
 #define HEAL_PERCENT    2   // аптечки
+#define TREE_HP 10
+#define ROCK_HP 15
 
 Entity* create_entities(Map* m, int* count);
 // типы объектов на карте
