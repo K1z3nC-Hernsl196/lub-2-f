@@ -1,6 +1,7 @@
 #include <stdio.h>      
 #include "adventure.h"  
 #include "map.h"        
+#include "entity.h"
 
 #define STEP_STAMINA_COST   1    // шаг по карте
 #define FLOOR_STAMINA_COST  5    // переход на новый этаж
@@ -72,28 +73,26 @@ static void faint(Player* p) {
 
 // функция перехода на следующий этаж подземелья
 // принимает указатель на указатель карты, указатель на игрока и указатель на игровое время.
-static int descend(Map** map, Player* p, GameTime* t) {
+static int descend(Map** map, Player* p, GameTime* t, Entity** entities, int* count) {
     int next_floor = (*map)->floor + 1;
 
-    // освобождаем память старой карты
+    destroy_entities(*entities);   // объекты старого этажа
     destroy_map(*map);
 
-    // Создаём новую карту с номером следующего этажа
     *map = create_map(next_floor, p);
     if (*map == NULL) {
         return 0;
     }
+    *entities = create_entities(*map, p, count);
+    if (*entities == NULL) {
+        return 0;
+    }
 
-    //списываем выносливость за переход на следующий этаж
     spend_stamina(p, FLOOR_STAMINA_COST);
-
-    //увеличиваем игровое время на один час
     advance_time(t, FLOOR_TIME_COST);
     p->gold += GOLD_BASE_REWARD * next_floor;
     printf("Вы спустились на этаж %d! Награда: %d золота.\n",
-        next_floor,
-        GOLD_BASE_REWARD * next_floor);
-
+        next_floor, GOLD_BASE_REWARD * next_floor);
     return 1;
 }
 
@@ -110,7 +109,14 @@ void start_adventure(Player* player, GameTime* time) {
         printf("Не удалось создать карту!\n");
         return;
     }
-
+    int entity_count = 0;
+    Entity* entities = create_entities(map, player, &entity_count);
+    if (entities == NULL) {
+        printf("Не удалось создать объекты!\n");
+        destroy_map(map);
+        return;
+    }
+    printf("Объектов на этаже: %d\n", entity_count);   // временно, для проверки
     printf("\n=== ПОДЗЕМЕЛЬЕ ===\n");
     while (1) {
         print_hud(player, map, time);
@@ -139,7 +145,10 @@ void start_adventure(Player* player, GameTime* time) {
             printf("Домой можно уйти только с лестницы U!\n");
             continue;
         }
-
+        if (direction == 'I' || direction == 'i') { //
+            print_entities(entities, entity_count); //
+            continue;                               //
+        }                                           //
         if (!move_player(map, player, direction)) {
             printf("Туда пройти нельзя!\n");
             continue;
@@ -151,7 +160,7 @@ void start_adventure(Player* player, GameTime* time) {
         if (map->cells[player->y][player->x] == CELL_DOWN) {
 
             // если игрок наступил на лестницу вниз, вызываем функцию перехода на следующий этаж
-            if (!descend(&map, player, time)) {
+            if (!descend(&map, player, time, &entities, &entity_count)) {
                 printf("Не удалось создать этаж!\n");
                 return;
             }
@@ -163,6 +172,7 @@ void start_adventure(Player* player, GameTime* time) {
             break;
         }
     }
+    destroy_entities(entities);
     //освобождаем память карты
     destroy_map(map);
 }

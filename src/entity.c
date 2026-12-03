@@ -1,6 +1,7 @@
 #include "entity.h"
 #include "map.h"
 #include <stdlib.h>
+#include <stdio.h>
 
 // сколько на карте деревьев и камней
 static int count_resources(const Map* m) {
@@ -13,6 +14,10 @@ static int count_resources(const Map* m) {
 		}
 	}
 	return count;
+}
+// характеристика с учётом этажа этаж 1 это баааза, дальше +20% за этаж
+static int scaled(int base, int floor) {
+    return base * (PERCENT_FULL + FLOOR_GROWTH_PERCENT * (floor - 1)) / PERCENT_FULL;
 }
 //дерево или камень
 static void set_resource(Entity* e, EntityType type, char symbol,
@@ -59,23 +64,38 @@ Entity* create_entities(Map* m, const Player* p, int* count) {
         for (int x = 0; x < m->width; x++) {
             if (m->cells[y][x] == CELL_TREE) {
                 //место в масиве, тип сущ, тип клетки, коорд, нач кол-во здоровья дерева и ресурс который ыпадает из дерева
-                set_resource(&arr[n], ENT_TREE, CELL_TREE, x, y, TREE_HP, Wood);
+                set_resource(&arr[n], ENT_TREE, CELL_TREE, x, y, scaled(TREE_HP, m->floor), Wood);
                 n++;
             }
             else if (m->cells[y][x] == CELL_ROCK) {
-                set_resource(&arr[n], ENT_ROCK, CELL_ROCK, x, y, ROCK_HP, Stone);
+                set_resource(&arr[n], ENT_ROCK, CELL_ROCK, x, y, scaled(ROCK_HP, m->floor), Stone);
                 n++;
             }
         }
     }
     for (int i = 0; i < monsters; i++) {
         n += place_one(m, p, &arr[n], ENT_MONSTER, CELL_MONSTER,
-            MONSTER_HP, MONSTER_ATTACK, MONSTER_DEFENSE, Fish);
+            scaled(MONSTER_HP, m->floor), scaled(MONSTER_ATTACK, m->floor), scaled(MONSTER_DEFENSE, m->floor), Fish);
     }
     for (int i = 0; i < heals; i++) {
         n += place_one(m, p, &arr[n], ENT_HEAL, CELL_HEAL,
             HEAL_HP, 0, 0, Empty);
     }
-    // передаём наружу количество найденных и записанных объектов
     *count = n;
+    return arr;
+}
+void destroy_entities(Entity* arr) {
+    if (arr == NULL) {
+        return;
+    }
+    printf("Память массива сущностей по адресу %p освобождена\n", (void*)arr);
+    free(arr);
+}
+// временно для проверки
+void print_entities(const Entity* arr, int count) {
+    for (int i = 0; i < count; i++) {
+        printf("#%d %c (%d,%d) hp=%d/%d атака=%d защита=%d предмет=%d жив=%d\n",
+            i, arr[i].symbol, arr[i].x, arr[i].y, arr[i].hp, arr[i].max_hp,
+            arr[i].attack, arr[i].defense, arr[i].drop_item_id, arr[i].is_alive);
+    }
 }
