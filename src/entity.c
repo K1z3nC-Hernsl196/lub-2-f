@@ -28,8 +28,23 @@ static void set_resource(Entity* e, EntityType type, char symbol,
     e->drop_item_id = drop;
     e->is_alive = 1;
 }
-
-Entity* create_entities(Map* m, int* count) {
+// ставит объект на случайную свободную клетку
+static int place_one(Map* m, const Player* p, Entity* e, EntityType type, char symbol,
+    int hp, int attack, int defense, int drop) {
+    for (int i = 0; i < MAX_PLACE_TRIES; i++) {
+        int x = rand() % (m->width - 2) + 1;
+        int y = rand() % (m->height - 2) + 1;
+        if (m->cells[y][x] == CELL_FLOOR && !(x == p->x && y == p->y)) {
+            m->cells[y][x] = symbol;
+            set_resource(e, type, symbol, x, y, hp, drop);
+            e->attack = attack;
+            e->defense = defense;
+            return 1;
+        }
+    }
+    return 0;
+}
+Entity* create_entities(Map* m, const Player* p, int* count) {
     int area = m->width * m->height;
     int monsters = area * MONSTER_PERCENT / PERCENT_FULL;
     int heals = area * HEAL_PERCENT / PERCENT_FULL;
@@ -52,6 +67,14 @@ Entity* create_entities(Map* m, int* count) {
                 n++;
             }
         }
+    }
+    for (int i = 0; i < monsters; i++) {
+        n += place_one(m, p, &arr[n], ENT_MONSTER, CELL_MONSTER,
+            MONSTER_HP, MONSTER_ATTACK, MONSTER_DEFENSE, Fish);
+    }
+    for (int i = 0; i < heals; i++) {
+        n += place_one(m, p, &arr[n], ENT_HEAL, CELL_HEAL,
+            HEAL_HP, 0, 0, Empty);
     }
     // передаём наружу количество найденных и записанных объектов
     *count = n;

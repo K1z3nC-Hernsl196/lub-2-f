@@ -5,8 +5,13 @@
 #define HEAL_PERCENT    2   // аптечки
 #define TREE_HP 10
 #define ROCK_HP 15
+#define MAX_PLACE_TRIES  200   // сколько раз ищем свободную клетку
+#define MONSTER_HP       12
+#define MONSTER_ATTACK   4
+#define MONSTER_DEFENSE  2
+#define HEAL_HP          1     // аптечка одноразовая
 
-Entity* create_entities(Map* m, int* count);
+Entity* create_entities(Map* m, const Player* p, int* count);
 // типы объектов на карте
 typedef enum {
     ENT_TREE,
