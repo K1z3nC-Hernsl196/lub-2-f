@@ -124,6 +124,11 @@ int direction_delta(char direction, int* dx, int* dy) {
     }
     return 1;
 }
+// по какой клетке можно скользить дальше: пол или лёд
+static int is_slidable(const Map* m, int x, int y) {
+    char c = m->cells[y][x];
+    return c == CELL_FLOOR || c == CELL_ICE;
+}
 // функция для перемещения игрока по карте
 // принимает указатель на карту, указатель на структуру игрока
 int move_player(const Map* m, Player* p, char direction) {
@@ -138,9 +143,9 @@ int move_player(const Map* m, Player* p, char direction) {
     p->x += dx;
     p->y += dy;
 
-    // лёд: скользим, пока стоим на льду и впереди не препятствие
+    // лёд: скользим, пока стоим на льду и дальше можно ехать
     while (m->cells[p->y][p->x] == CELL_ICE &&
-        !is_blocked(m, p->x + dx, p->y + dy)) {
+        is_slidable(m, p->x + dx, p->y + dy)) {
         p->x += dx;
         p->y += dy;
     }

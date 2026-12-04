@@ -2,6 +2,7 @@
 #include "adventure.h"  
 #include "map.h"        
 #include "entity.h"
+#include <stdlib.h>
 
 #define STEP_STAMINA_COST   1    // шаг по карте
 #define FLOOR_STAMINA_COST  5    // переход на новый этаж
@@ -111,7 +112,7 @@ static int descend(Map** map, Player* p, GameTime* t, Entity** entities, int* co
 
 
 // основная функция запуска приключения
-void start_adventure(Player* player, GameTime* time) {
+void start_adventure(Player* player, GameTime* time, const ItemCatalog* catalog) {
     if (!can_start(player, time)) {
         return;
     }
@@ -160,22 +161,48 @@ void start_adventure(Player* player, GameTime* time) {
             continue;
         }
 
-        // обновление
+
         int dx, dy;
         if (direction_delta(direction, &dx, &dy)) {
             Entity* target = find_entity(entities, entity_count, player->x + dx, player->y + dy);
             if (target != NULL) {
-                snprintf(event, sizeof(event), "Перед вами: %c, hp=%d/%d",
-                    target->symbol, target->hp, target->max_hp);
+                if (target->type == ENT_TREE || target->type == ENT_ROCK) {
+                    spend_stamina(player, ACTION_STAMINA_COST);
+                    if (hit_resource(target, map, player->attack)) {
+                        if (backpack_add(&player->backpack, target->drop_item_id)) {
+                            snprintf(event, sizeof(event), "Вы разрушили объект и получили: %s!",
+                                item_name(catalog, target->drop_item_id));
+                        }
+                        else {
+                            snprintf(event, sizeof(event), "Рюкзак полон! Ресурс пропал");
+                        }
+                    }
+                }
+                else {
+                    snprintf(event, sizeof(event), "Перед вами: %c, hp=%d/%d",
+                        target->symbol, target->hp, target->max_hp);
+                }
+                if (is_exhausted(player, time)) {
+                    faint(player);
+                    break;
+                }
                 continue;
             }
         }
+        // обновление
+        int old_x = player->x;
+        int old_y = player->y;
         if (!move_player(map, player, direction)) {
             snprintf(event, sizeof(event), "Туда пройти нельзя!");
             continue;
         }
         spend_stamina(player, step_cost(player));
-        snprintf(event, sizeof(event), "Вы сделали шаг");
+        if (abs(player->x - old_x) + abs(player->y - old_y) > 1) {
+            snprintf(event, sizeof(event), "Вы проскользили по льду");
+        }
+        else {
+            snprintf(event, sizeof(event), "Вы сделали шаг");
+        }
 
         if (map->cells[player->y][player->x] == CELL_DOWN) {
             if (!descend(&map, player, time, &entities, &entity_count)) {
@@ -183,7 +210,7 @@ void start_adventure(Player* player, GameTime* time) {
                 return;
             }
             snprintf(event, sizeof(event), "Вы спустились на этаж %d!", map->floor);
-            need_clear = 0;   // сообщения об освобождении памяти должны остаться на экране
+            need_clear = 0;
         }
 
         if (is_exhausted(player, time)) {

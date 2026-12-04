@@ -1,6 +1,8 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
+#ifdef _WIN32
 #include <windows.h>
+#endif
 #include <stdlib.h>
 #include <time.h>
 #include "player.h"
@@ -153,8 +155,11 @@ static void inventory_menu(Player* player, const ItemCatalog* catalog) {
 }
 
 int main(void) {
-    SetConsoleOutputCP(CP_UTF8);
-    SetConsoleCP(CP_UTF8);
+#ifdef _WIN32
+    SetConsoleOutputCP(CP_UTF8);   //   gcc -Wall src/*.c -o game   запуск на линуксе
+                                   //   . / game
+    SetConsoleCP(CP_UTF8);       
+#endif
     srand((unsigned int)time(NULL));
 
     ItemCatalog catalog;
