@@ -16,7 +16,9 @@ typedef enum {
     CELL_ROCK = 'R',
     CELL_ICE = '~',
     CELL_DOWN = 'D',
-    CELL_UP = 'U'
+    CELL_UP = 'U',
+    CELL_HEAL = '+',
+    CELL_MONSTER = 'M',
 } CellType;
 
 typedef struct {
@@ -30,5 +32,5 @@ Map* create_map(int floor, Player* p);
 void destroy_map(Map* m);
 void print_map(const Map* m, int px, int py);
 int move_player(const Map* m, Player* p, char direction);
-
+int direction_delta(char direction, int* dx, int* dy);
 #endif

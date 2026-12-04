@@ -111,40 +111,34 @@ static int is_blocked(const Map* m, int x, int y) {
     char c = m->cells[y][x];
     return c == CELL_WALL || c == CELL_TREE || c == CELL_ROCK;
 }
-
+// кнопка -> сдвиг по x и y; 1 - кнопка движения, 0 - другая
+int direction_delta(char direction, int* dx, int* dy) {
+    *dx = 0;
+    *dy = 0;
+    switch (direction) {
+    case 'w': case 'W': *dy = -1; break;
+    case 's': case 'S': *dy = 1;  break;
+    case 'a': case 'A': *dx = -1; break;
+    case 'd': case 'D': *dx = 1;  break;
+    default: return 0;
+    }
+    return 1;
+}
 // функция для перемещения игрока по карте
 // принимает указатель на карту, указатель на структуру игрока
 int move_player(const Map* m, Player* p, char direction) {
-    //переменные для хранения изменения координат игрока
-    int dx = 0, dy = 0;
-    // в зависимости от введённой клавиши изменяем dx или dy.
-    switch (direction) {
-    case 'w': case 'W':
-        dy = -1;
-        break;
-    case 's': case 'S':
-        dy = 1;
-        break;
-    case 'a': case 'A':
-        dx = -1;
-        break;
-    case 'd': case 'D':
-        dx = 1;
-        break;
-    default:
+    int dx, dy;
+    if (!direction_delta(direction, &dx, &dy)) {
         return 0;
     }
-
-    // Проверяем клетку, в которую собирается переместиться игрок для этого к текущим координатам прибавляем dx и dy
+    // проверяем клетку, в которую собирается шагнуть игрок
     if (is_blocked(m, p->x + dx, p->y + dy)) {
         return 0;
     }
-    // Если путь свободен, изменяем координату X игрока.
     p->x += dx;
-    // Изменяем координату Y игрока.
     p->y += dy;
 
-    // Проверяем, находится ли игрок на льду. Да --> скользит пока находиться на льду
+    // лёд: скользим, пока стоим на льду и впереди не препятствие
     while (m->cells[p->y][p->x] == CELL_ICE &&
         !is_blocked(m, p->x + dx, p->y + dy)) {
         p->x += dx;

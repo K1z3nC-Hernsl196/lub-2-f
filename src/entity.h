@@ -35,4 +35,5 @@ typedef struct {
 Entity* create_entities(Map* m, const Player* p, int* count);
 void destroy_entities(Entity* arr);
 void print_entities(const Entity* arr, int count);
+Entity* find_entity(Entity* arr, int count, int x, int y);
 #endif

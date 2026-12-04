@@ -99,3 +99,12 @@ void print_entities(const Entity* arr, int count) {
             arr[i].attack, arr[i].defense, arr[i].drop_item_id, arr[i].is_alive);
     }
 }
+// ищет живой объект в клетке (x, y)
+Entity* find_entity(Entity* arr, int count, int x, int y) {
+    for (int i = 0; i < count; i++) {
+        if (arr[i].is_alive && arr[i].x == x && arr[i].y == y) {
+            return &arr[i];
+        }
+    }
+    return NULL;
+}
