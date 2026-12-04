@@ -9,6 +9,8 @@
 #define GOLD_BASE_REWARD    10   // базовый множитель награды
 #define GOLD_LOSS_DIVIDER   2    // при обмороке теряем 1/2 золота
 #define STEP_STAMINA_OVERLOAD 3  // шаг при перегрузе
+#define EVENT_LEN    128                    // длина строки "Последнее событие"
+#define EVENT_START  "Поход начался"
 
 // функция проверки возможности начать приключение
 static int can_start(const Player* p, const GameTime* t) {
@@ -70,6 +72,17 @@ static void faint(Player* p) {
     printf("Золото теперь: %d\n", p->gold);
 }
 
+// фаза отрисовки: HUD, последнее событие, карта
+static void render(const Player* p, const Map* m, const GameTime* t,
+    const char* event, int clear) {
+    if (clear) {
+        clear_screen();
+    }
+    print_hud(p, m, t);
+    printf("Последнее событие: %s\n", event);
+    print_map(m, p->x, p->y);
+    printf("\nW/A/S/D - движение, Q - домой (только на лестнице U): ");
+}
 
 // функция перехода на следующий этаж подземелья
 // принимает указатель на указатель карты, указатель на игрока и указатель на игровое время.
@@ -99,11 +112,9 @@ static int descend(Map** map, Player* p, GameTime* t, Entity** entities, int* co
 
 // основная функция запуска приключения
 void start_adventure(Player* player, GameTime* time) {
-    // сначала проверяем, может ли игрок отправиться в приключение.
     if (!can_start(player, time)) {
         return;
     }
-    // Создаём первую карту подземелья
     Map* map = create_map(1, player);
     if (map == NULL) {
         printf("Не удалось создать карту!\n");
@@ -116,23 +127,21 @@ void start_adventure(Player* player, GameTime* time) {
         destroy_map(map);
         return;
     }
-    printf("Объектов на этаже: %d\n", entity_count);   // временно, для проверки
-    printf("\n=== ПОДЗЕМЕЛЬЕ ===\n");
+
+    char event[EVENT_LEN] = EVENT_START;   // строка "Последнее событие"
+    int need_clear = 1;                    // 0 - не стирать экран, чтобы прочитать сообщения
+
     while (1) {
-        print_hud(player, map, time);
-        print_map(map, player->x, player->y);
-        printf("\nW/A/S/D - движение, Q - домой (только на лестнице U): ");
-        //переменная для хранения нажатой пользователем клавиши
+        render(player, map, time, event, need_clear);
+        need_clear = 1;
+
+        // ввод
         char direction;
-        // считываем один символ с клавиатуры
         int r = scanf(" %c", &direction);
-        // проверяем, не достигнут ли конец входного потока
         if (r == EOF) {
             break;
         }
         clear_input();
-
-        // если ввод какой то нетакой, начинаем следующую итерацию цикла
         if (r != 1) {
             continue;
         }
@@ -142,37 +151,46 @@ void start_adventure(Player* player, GameTime* time) {
                 printf("Вы вернулись домой с золотом: %d\n", player->gold);
                 break;
             }
-            printf("Домой можно уйти только с лестницы U!\n");
+            snprintf(event, sizeof(event), "Домой можно уйти только с лестницы U!");
             continue;
         }
-        if (direction == 'I' || direction == 'i') { //
-            print_entities(entities, entity_count); //
-            continue;                               //
-        }                                           //
-        if (!move_player(map, player, direction)) {
-            printf("Туда пройти нельзя!\n");
+        if (direction == 'I' || direction == 'i') {   // временно, для проверки
+            print_entities(entities, entity_count);
+            need_clear = 0;
             continue;
         }
 
-        // если игрок успешно переместился, уменьшаем его выносливость на стоимость одного шага
+        // обновление
+        int dx, dy;
+        if (direction_delta(direction, &dx, &dy)) {
+            Entity* target = find_entity(entities, entity_count, player->x + dx, player->y + dy);
+            if (target != NULL) {
+                snprintf(event, sizeof(event), "Перед вами: %c, hp=%d/%d",
+                    target->symbol, target->hp, target->max_hp);
+                continue;
+            }
+        }
+        if (!move_player(map, player, direction)) {
+            snprintf(event, sizeof(event), "Туда пройти нельзя!");
+            continue;
+        }
         spend_stamina(player, step_cost(player));
+        snprintf(event, sizeof(event), "Вы сделали шаг");
 
         if (map->cells[player->y][player->x] == CELL_DOWN) {
-
-            // если игрок наступил на лестницу вниз, вызываем функцию перехода на следующий этаж
             if (!descend(&map, player, time, &entities, &entity_count)) {
                 printf("Не удалось создать этаж!\n");
                 return;
             }
+            snprintf(event, sizeof(event), "Вы спустились на этаж %d!", map->floor);
+            need_clear = 0;   // сообщения об освобождении памяти должны остаться на экране
         }
 
-        // если игрок устал или наступила ночь вызываем функцию обработки обморока
         if (is_exhausted(player, time)) {
             faint(player);
             break;
         }
     }
     destroy_entities(entities);
-    //освобождаем память карты
     destroy_map(map);
 }

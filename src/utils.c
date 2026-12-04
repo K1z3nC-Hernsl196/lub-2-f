@@ -98,3 +98,10 @@ void wait_time(GameTime* t) {
     advance_time(t, h);
     show_time(t);
 }
+void clear_screen(void) {
+#ifdef _WIN32
+    system("cls");
+#else
+    system("clear");
+#endif
+}
