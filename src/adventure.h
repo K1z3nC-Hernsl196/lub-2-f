@@ -2,7 +2,8 @@
 #define ADVENTURE_H
 #include "player.h"
 #include "utils.h"
+#include "backpack.h"
 
-void start_adventure(Player* player, GameTime* time);
+void start_adventure(Player* player, GameTime* time, const ItemCatalog* catalog);
 
 #endif

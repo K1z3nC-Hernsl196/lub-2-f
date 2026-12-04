@@ -11,6 +11,7 @@
 #define MONSTER_DEFENSE  2
 #define HEAL_HP          1        // аптечка одноразовая
 #define FLOOR_GROWTH_PERCENT 20   // рост характеристик за каждый этаж, %
+#define ACTION_STAMINA_COST 2     // активное действие тратит 2 выносливости
 
 // типы объектов на карте
 typedef enum {
@@ -36,4 +37,5 @@ Entity* create_entities(Map* m, const Player* p, int* count);
 void destroy_entities(Entity* arr);
 void print_entities(const Entity* arr, int count);
 Entity* find_entity(Entity* arr, int count, int x, int y);
+int hit_resource(Entity* e, Map* m, int damage);
 #endif

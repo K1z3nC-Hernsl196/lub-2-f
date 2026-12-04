@@ -108,3 +108,13 @@ Entity* find_entity(Entity* arr, int count, int x, int y) {
     }
     return NULL;
 }
+// удар по дереву или камню: 1 - объект разрушен, 0 - ещё стоит
+int hit_resource(Entity* e, Map* m, int damage) {
+    e->hp -= damage;
+    if (e->hp > 0) {
+        return 0;
+    }
+    e->is_alive = 0;                      // харракт-ки остаются, но объект "убран"
+    m->cells[e->y][e->x] = CELL_FLOOR;    // клетка снова пустая
+    return 1;
+}
