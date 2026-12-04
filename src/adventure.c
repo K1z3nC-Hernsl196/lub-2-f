@@ -177,6 +177,10 @@ void start_adventure(Player* player, GameTime* time, const ItemCatalog* catalog)
                             snprintf(event, sizeof(event), "Рюкзак полон! Ресурс пропал");
                         }
                     }
+                    else {
+                        snprintf(event, sizeof(event), "Вы ударили %c на %d, осталось %d",
+                            target->symbol, player->attack, target->hp);
+                    }
                 }
                 else {
                     snprintf(event, sizeof(event), "Перед вами: %c, hp=%d/%d",

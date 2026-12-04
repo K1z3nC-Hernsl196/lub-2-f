@@ -63,13 +63,13 @@ typedef struct {
 
 void catalog_init(ItemCatalog* c);
 const char* item_name(const ItemCatalog* c, int item_id);
+void backpack_print(const Backpack* b, const ItemCatalog* c);
 void backpack_init(Backpack* b);
 void backpack_recalc(Backpack* b);
 int backpack_put(Backpack* b, int slot, int item_id);
 void backpack_remove(Backpack* b, int slot);
 void backpack_remove_duplicates(Backpack* b);
 void backpack_add_capacity(Backpack* b, int extra);
-void backpack_print(const Backpack* b, const ItemCatalog* c);
 int item_weight(int item_id);
 const char* load_state_name(LoadState s);
 int backpack_add(Backpack* b, int item_id);
