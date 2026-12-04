@@ -2,6 +2,7 @@
 #include <stdio.h>  
 #include <string.h>
 #include "utils.h"
+#include <stdlib.h>
 
 // функция для очистки буфера ввода
 void clear_input(void) {

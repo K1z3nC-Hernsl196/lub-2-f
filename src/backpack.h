@@ -72,5 +72,5 @@ void backpack_add_capacity(Backpack* b, int extra);
 void backpack_print(const Backpack* b, const ItemCatalog* c);
 int item_weight(int item_id);
 const char* load_state_name(LoadState s);
-
+int backpack_add(Backpack* b, int item_id);
 #endif

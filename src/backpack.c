@@ -190,3 +190,14 @@ void backpack_print(const Backpack* b, const * c) {
         b->max_capacity,             // вес макс.
         load_state_name(b->state));  // состояние рюкзака
 }
+// кладёт предмет в первый свободный слот: 1 получилось 0 не
+int backpack_add(Backpack* b, int item_id) {
+    for (int i = 0; i < BACKPACK_SLOTS; i++) {
+        if (b->slots[i] == Empty) {
+            b->slots[i] = item_id;
+            backpack_recalc(b);
+            return 1;
+        }
+    }
+    return 0;
+}
