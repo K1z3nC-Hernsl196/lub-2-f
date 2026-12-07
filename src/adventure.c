@@ -1,21 +1,43 @@
-#include <stdio.h>      
-#include "adventure.h"  
-#include "map.h"        
-#include "entity.h"
+#include <stdio.h>
 #include <stdlib.h>
+#include "adventure.h"
+#include "map.h"
+#include "entity.h"
+#include "files.h"
 
-#define STEP_STAMINA_COST   1    // шаг по карте
-#define FLOOR_STAMINA_COST  5    // переход на новый этаж
-#define FLOOR_TIME_COST     1    // часов на переход
-#define GOLD_BASE_REWARD    10   // базовый множитель награды
-#define GOLD_LOSS_DIVIDER   2    // при обмороке теряем 1/2 золота
-#define STEP_STAMINA_OVERLOAD 3  // шаг при перегрузе
-#define EVENT_LEN    128                    // длина строки "Последнее событие"
-#define EVENT_START  "Поход начался"
+#define STEP_STAMINA_COST      1    // шаг по карте
+#define FLOOR_STAMINA_COST     5    // переход на новый этаж
+#define FLOOR_TIME_COST        1    // часов на переход
+#define GOLD_BASE_REWARD       10   // базовый множитель награды
+#define GOLD_LOSS_DIVIDER      2    // при обмороке теряем 1/2 золота
+#define STEP_STAMINA_OVERLOAD  3    // шаг при перегрузе
+#define EVENT_LEN              128  // длина строки "Последнее событие"
+#define EVENT_START            "Поход начался"
+#define HEAL_AMOUNT            20   // сколько даёт целебный куст
+#define MONSTER_GOLD           15   // награда за монстра (умножается на этаж)
+#define TROPHY_CHANCE          30   // шанс трофея, %
+#define FOUNTAIN_BONUS         3    // сила эффекта фонтана
+#define CRYSTAL_MAXHP_PERCENT  10   // кристалл: +10% к max_hp
+#define CRYSTAL_HP_DIVIDER     2    // кристалл: отнимает половину HP
 
-// функция проверки возможности начать приключение
+// случайные эффекты фонтана
+typedef enum {
+    FX_ATTACK_UP,
+    FX_DEFENSE_UP,
+    FX_ATTACK_DOWN,
+    FX_DEFENSE_DOWN,
+    FX_COUNT
+} FountainEffect;
+
+// статистика похода для отчёта в дневник
+typedef struct {
+    int day;
+    int resources;
+    int monsters;
+} RunStats;
+
+// проверка возможности начать приключение
 static int can_start(const Player* p, const GameTime* t) {
-    //проверем выносливость и не наступила ли носчь
     if (p->stamina <= 0) {
         printf("Больше нет сил идти. Нужно поспать!\n");
         return 0;
@@ -27,31 +49,24 @@ static int can_start(const Player* p, const GameTime* t) {
     return 1;
 }
 
-
-// функция для вывода текущего состояния игрока и игрового времени
-// const только считывает данные, но не меняет их
+// строка состояния
 static void print_hud(const Player* p, const Map* m, const GameTime* t) {
     printf("\nHP: %d/%d | Выносливость: %d/%d | Золото: %d | Этаж: %d | Время: %02d:00 | Вес: %d/%d (%s)\n",
-        p->hp,
-        p->max_hp,
-        p->stamina,
-        p->max_stamina,
-        p->gold,
-        m->floor,
-        t->hour,
-        p->backpack.total_weight,
-        p->backpack.max_capacity,
+        p->hp, p->max_hp, p->stamina, p->max_stamina, p->gold,
+        m->floor, t->hour,
+        p->backpack.total_weight, p->backpack.max_capacity,
         load_state_name(p->backpack.state));
+    printf("Атака: %d | Защита: %d\n", player_attack(p), player_defense(p));
 }
 
-// функция для уменьшения выносливости игрока
-// принимает указатель Player и количество выносливости которое нужно потратить
+// уменьшение выносливости (не ниже нуля)
 static void spend_stamina(Player* p, int amount) {
     p->stamina -= amount;
     if (p->stamina < 0) {
         p->stamina = 0;
     }
 }
+
 // стоимость шага зависит от загрузки рюкзака
 static int step_cost(const Player* p) {
     if (p->backpack.state == LOAD_OVERLOAD) {
@@ -60,17 +75,17 @@ static int step_cost(const Player* p) {
     return STEP_STAMINA_COST;
 }
 
-// функция проверки: закончились силы или наступила ночь
+// закончились силы, здоровье или наступила ночь
 static int is_exhausted(const Player* p, const GameTime* t) {
-    return p->stamina <= 0 || hours_until_night(t) == 0;
+    return p->hp <= 0 || p->stamina <= 0 || hours_until_night(t) == 0;
 }
 
-
-// функция обработки обморока игрока она принимает указатель на структуру игрока
-static void faint(Player* p) {
+// обморок: спасатели забирают половину золота, герой просыпается дома утром
+static void faint(Player* p, GameTime* t) {
     p->gold -= p->gold / GOLD_LOSS_DIVIDER;
-    printf("\nГерой падает без сил! Спасатели помогли, но взяли кое что взамен..\n");
+    printf("\nГерой падает без сил! Спасатели доставили его домой и забрали половину золота.\n");
     printf("Золото теперь: %d\n", p->gold);
+    sleep_player(p, t);
 }
 
 // фаза отрисовки: HUD, последнее событие, карта
@@ -85,12 +100,11 @@ static void render(const Player* p, const Map* m, const GameTime* t,
     printf("\nW/A/S/D - движение, Q - домой (только на лестнице U): ");
 }
 
-// функция перехода на следующий этаж подземелья
-// принимает указатель на указатель карты, указатель на игрока и указатель на игровое время.
+// переход на следующий этаж: новая карта и новый массив сущностей
 static int descend(Map** map, Player* p, GameTime* t, Entity** entities, int* count) {
     int next_floor = (*map)->floor + 1;
 
-    destroy_entities(*entities);   // объекты старого этажа
+    destroy_entities(*entities);
     destroy_map(*map);
 
     *map = create_map(next_floor, p);
@@ -101,6 +115,7 @@ static int descend(Map** map, Player* p, GameTime* t, Entity** entities, int* co
     if (*entities == NULL) {
         return 0;
     }
+    reset_bonuses(p);   // эффекты фонтана действуют до конца этажа
 
     spend_stamina(p, FLOOR_STAMINA_COST);
     advance_time(t, FLOOR_TIME_COST);
@@ -110,6 +125,117 @@ static int descend(Map** map, Player* p, GameTime* t, Entity** entities, int* co
     return 1;
 }
 
+// случайный эффект фонтана
+static void apply_fountain(Player* p, char* event) {
+    switch (rand() % FX_COUNT) {
+    case FX_ATTACK_UP:
+        p->attack_bonus += FOUNTAIN_BONUS;
+        snprintf(event, EVENT_LEN, "Фонтан: +%d к атаке до конца этажа", FOUNTAIN_BONUS);
+        break;
+    case FX_DEFENSE_UP:
+        p->defense_bonus += FOUNTAIN_BONUS;
+        snprintf(event, EVENT_LEN, "Фонтан: +%d к защите до конца этажа", FOUNTAIN_BONUS);
+        break;
+    case FX_ATTACK_DOWN:
+        p->attack_bonus -= FOUNTAIN_BONUS;
+        snprintf(event, EVENT_LEN, "Фонтан: -%d к атаке до конца этажа", FOUNTAIN_BONUS);
+        break;
+    default:
+        p->defense_bonus -= FOUNTAIN_BONUS;
+        snprintf(event, EVENT_LEN, "Фонтан: -%d к защите до конца этажа", FOUNTAIN_BONUS);
+        break;
+    }
+}
+
+// аптечка, фонтан, кристалл: объект исчезает, герой встаёт на его клетку
+static void act_pickup(Player* p, Map* m, Entity* t, char* event) {
+    remove_entity(t, m);
+    p->x = t->x;
+    p->y = t->y;
+    if (t->type == ENT_HEAL) {
+        p->hp += HEAL_AMOUNT;
+        if (p->hp > p->max_hp) {
+            p->hp = p->max_hp;
+        }
+        p->stamina += HEAL_AMOUNT;
+        if (p->stamina > p->max_stamina) {
+            p->stamina = p->max_stamina;
+        }
+        snprintf(event, EVENT_LEN, "Целебный куст: +%d HP и выносливости", HEAL_AMOUNT);
+    }
+    else if (t->type == ENT_FOUNTAIN) {
+        apply_fountain(p, event);
+    }
+    else {
+        p->hp -= p->hp / CRYSTAL_HP_DIVIDER;
+        p->max_hp += p->max_hp * CRYSTAL_MAXHP_PERCENT / PERCENT_FULL;
+        snprintf(event, EVENT_LEN, "Кристалл крови: HP упало вдвое, максимум HP вырос до %d", p->max_hp);
+    }
+}
+
+// удар по дереву или камню
+static void act_resource(Player* p, Map* m, Entity* t, const ItemCatalog* c,
+    RunStats* st, char* event) {
+    int dmg = player_attack(p);
+    if (!hit_resource(t, m, dmg)) {
+        snprintf(event, EVENT_LEN, "Вы ударили %c на %d, осталось %d", t->symbol, dmg, t->hp);
+        return;
+    }
+    st->resources++;
+    if (backpack_add(&p->backpack, t->drop_item_id)) {
+        snprintf(event, EVENT_LEN, "Вы разрушили объект и получили: %s!",
+            item_name(c, t->drop_item_id));
+    }
+    else {
+        snprintf(event, EVENT_LEN, "Рюкзак полон! Ресурс пропал");
+    }
+}
+
+// один обмен ударами с монстром
+static void act_fight(Player* p, Map* m, Entity* t, const ItemCatalog* c,
+    RunStats* st, char* event) {
+    int dmg = calc_damage(player_attack(p), t->defense);
+    t->hp -= dmg;
+    if (t->hp <= 0) {
+        remove_entity(t, m);
+        st->monsters++;
+        int gold = MONSTER_GOLD * m->floor;
+        p->gold += gold;
+        if (rand() % PERCENT_FULL < TROPHY_CHANCE && backpack_add(&p->backpack, t->drop_item_id)) {
+            snprintf(event, EVENT_LEN, "Монстр повержен! +%d золота и трофей: %s",
+                gold, item_name(c, t->drop_item_id));
+        }
+        else {
+            snprintf(event, EVENT_LEN, "Монстр повержен! +%d золота", gold);
+        }
+        return;
+    }
+    int back = calc_damage(t->attack, player_defense(p));
+    p->hp -= back;
+    if (p->hp < 0) {
+        p->hp = 0;
+    }
+    snprintf(event, EVENT_LEN, "Вы нанесли %d (у монстра осталось %d), монстр ударил на %d",
+        dmg, t->hp, back);
+}
+
+// взаимодействие с объектом вместо шага
+static void interact(Player* p, Map* m, Entity* t, const ItemCatalog* c,
+    RunStats* st, char* event) {
+    spend_stamina(p, ACTION_STAMINA_COST);
+    switch (t->type) {
+    case ENT_TREE:
+    case ENT_ROCK:
+        act_resource(p, m, t, c, st, event);
+        break;
+    case ENT_MONSTER:
+        act_fight(p, m, t, c, st, event);
+        break;
+    default:   // аптечка, фонтан, кристалл
+        act_pickup(p, m, t, event);
+        break;
+    }
+}
 
 // основная функция запуска приключения
 void start_adventure(Player* player, GameTime* time, const ItemCatalog* catalog) {
@@ -129,12 +255,15 @@ void start_adventure(Player* player, GameTime* time, const ItemCatalog* catalog)
         return;
     }
 
-    char event[EVENT_LEN] = EVENT_START;   // строка "Последнее событие"
-    int need_clear = 1;                    // 0 - не стирать экран, чтобы прочитать сообщения
+    char event[EVENT_LEN] = EVENT_START;
+    int need_clear = 1;   // 0 - не стирать экран, чтобы прочитать сообщения
+    RunStats stats = { time->day, 0, 0 };
 
     while (1) {
+        // отрисовка
         render(player, map, time, event, need_clear);
         need_clear = 1;
+        stats.day = time->day;
 
         // ввод
         char direction;
@@ -155,45 +284,23 @@ void start_adventure(Player* player, GameTime* time, const ItemCatalog* catalog)
             snprintf(event, sizeof(event), "Домой можно уйти только с лестницы U!");
             continue;
         }
-        if (direction == 'I' || direction == 'i') {   // временно, для проверки
-            print_entities(entities, entity_count);
-            need_clear = 0;
-            continue;
-        }
 
-
+        // обновление: сначала проверяем, есть ли объект в целевой клетке
         int dx, dy;
         if (direction_delta(direction, &dx, &dy)) {
             Entity* target = find_entity(entities, entity_count, player->x + dx, player->y + dy);
             if (target != NULL) {
-                if (target->type == ENT_TREE || target->type == ENT_ROCK) {
-                    spend_stamina(player, ACTION_STAMINA_COST);
-                    if (hit_resource(target, map, player->attack)) {
-                        if (backpack_add(&player->backpack, target->drop_item_id)) {
-                            snprintf(event, sizeof(event), "Вы разрушили объект и получили: %s!",
-                                item_name(catalog, target->drop_item_id));
-                        }
-                        else {
-                            snprintf(event, sizeof(event), "Рюкзак полон! Ресурс пропал");
-                        }
-                    }
-                    else {
-                        snprintf(event, sizeof(event), "Вы ударили %c на %d, осталось %d",
-                            target->symbol, player->attack, target->hp);
-                    }
-                }
-                else {
-                    snprintf(event, sizeof(event), "Перед вами: %c, hp=%d/%d",
-                        target->symbol, target->hp, target->max_hp);
-                }
+                interact(player, map, target, catalog, &stats, event);
                 if (is_exhausted(player, time)) {
-                    faint(player);
+                    printf("\n%s\n", event);
+                    faint(player, time);
                     break;
                 }
                 continue;
             }
         }
-        // обновление
+
+        // обычный шаг
         int old_x = player->x;
         int old_y = player->y;
         if (!move_player(map, player, direction)) {
@@ -214,14 +321,17 @@ void start_adventure(Player* player, GameTime* time, const ItemCatalog* catalog)
                 return;
             }
             snprintf(event, sizeof(event), "Вы спустились на этаж %d!", map->floor);
-            need_clear = 0;
+            need_clear = 0;   // сообщения об освобождении памяти должны остаться на экране
         }
 
         if (is_exhausted(player, time)) {
-            faint(player);
+            printf("\n%s\n", event);
+            faint(player, time);
             break;
         }
     }
+    write_adventure_report(player, stats.day, map->floor, stats.resources, stats.monsters);
+    reset_bonuses(player);
     destroy_entities(entities);
     destroy_map(map);
 }

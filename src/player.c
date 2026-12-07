@@ -19,6 +19,10 @@ Player* create_player(const char* name) { //выделяем память под
     p->gold = START_GOLD;
     p->x = 0;
     p->y = 0;
+    p->attack = START_ATTACK;
+    p->defense = START_DEFENSE;
+    p->attack_bonus = 0;
+    p->defense_bonus = 0;
     backpack_init(&p->backpack);
     return p;
 }
@@ -35,6 +39,7 @@ void print_player(const Player* p, const ItemCatalog* c) {
     printf("\n=== КАРТОЧКА ПЕРСОНАЖА ===\n");
     printf("Имя: %s\n", p->name);
     printf("HP: %d/%d\n", p->hp, p->max_hp);
+    printf("Атака: %d, Защита: %d\n", p->attack, p->defense);
     printf("Выносливость: %d/%d\n", p->stamina, p->max_stamina);
     printf("Золото: %d\n", p->gold);
     printf("Рюкзак:\n");
@@ -63,4 +68,17 @@ void buy_pouch(Player* p) {
 
     printf("Подсумок куплен! Грузоподъёмность: %d. Золото: %d.\n",
         p->backpack.max_capacity, p->gold);
+}
+// атака и защита с учётом бонуса фонтана
+int player_attack(const Player* p) {
+    int a = p->attack + p->attack_bonus;
+    return a < MIN_ATTACK ? MIN_ATTACK : a;
+}
+int player_defense(const Player* p) {
+    int d = p->defense + p->defense_bonus;
+    return d < 0 ? 0 : d;
+}
+void reset_bonuses(Player* p) {
+    p->attack_bonus = 0;
+    p->defense_bonus = 0;
 }

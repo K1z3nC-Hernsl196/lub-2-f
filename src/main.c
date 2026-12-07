@@ -229,7 +229,7 @@ int main(void) {
 
         case MENU_ADVENTURE:
             if (require_player(player)) {
-                start_adventure(player, &game_time);
+                start_adventure(player, &game_time, &catalog);
             }
             break;
         }

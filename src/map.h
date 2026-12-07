@@ -19,6 +19,8 @@ typedef enum {
     CELL_UP = 'U',
     CELL_HEAL = '+',
     CELL_MONSTER = 'M',
+    CELL_FOUNTAIN = 'F',
+    CELL_CRYSTAL = '*'
 } CellType;
 
 typedef struct {

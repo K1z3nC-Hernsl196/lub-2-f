@@ -157,3 +157,18 @@ void npc_dialogs(const Player* p, const GameTime* t, const ItemCatalog* c) {
     fclose(output);
     printf("\n==Диалог сохранён в %s==\n", OUTPUT_FILE);
 }
+// отчёт о походе дописывается в diary.txt
+void write_adventure_report(const Player* p, int day, int floor, int resources, int monsters) {
+    FILE* file = fopen(DIARY_FILE, "a");
+    if (file == NULL) {
+        printf("Не удалось открыть %s\n", DIARY_FILE);
+        return;
+    }
+    fprintf(file, "--- Отчёт о походе ---\n");
+    fprintf(file, "Герой: %s\n", p->name);
+    fprintf(file, "Поход закончился на дне %d, этаж %d\n", day, floor);
+    fprintf(file, "Добыто ресурсов: %d\n", resources);
+    fprintf(file, "Побеждено монстров: %d\n", monsters);
+    fprintf(file, "%s\n", DIARY_LINE);
+    fclose(file);
+}

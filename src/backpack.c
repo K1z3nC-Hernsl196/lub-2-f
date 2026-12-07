@@ -175,7 +175,7 @@ void backpack_add_capacity(Backpack* b, int extra) {
 
 
 //вывода содержимого рюкзака и его характеристик
-void backpack_print(const Backpack* b, const * c) {
+void backpack_print(const Backpack* b, const ItemCatalog* c) {
     for (int i = 0; i < BACKPACK_SLOTS; i++) {
 
         printf("  Слот %d: [%d] %s (вес %d)\n",
