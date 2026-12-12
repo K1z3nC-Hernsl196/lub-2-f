@@ -21,7 +21,8 @@ enum MenuItem {
     MENU_SEARCH,
     MENU_DIARY,
     MENU_DIALOGS,
-    MENU_ADVENTURE
+    MENU_ADVENTURE,
+    MENU_STATS
 };
 
 // пункты подменю времени
@@ -179,8 +180,9 @@ int main(void) {
             "[6] Записать в дневник\n"
             "[7] Диалоги НПС\n"
             "[8] Поход\n"
+            "[9] Показать статистику\n"
             "[0] Выход\n");
-        int choice = read_int("Выберите действие: ", MENU_EXIT, MENU_ADVENTURE);
+        int choice = read_int("Выберите действие: ", MENU_EXIT, MENU_STATS);
 
         switch (choice) {
 
@@ -230,6 +232,12 @@ int main(void) {
         case MENU_ADVENTURE:
             if (require_player(player)) {
                 start_adventure(player, &game_time, &catalog);
+            }
+            break;
+
+        case MENU_STATS:
+            if (require_player(player)) {
+                stats_print(&player->stats, player_play_time(player));
             }
             break;
         }

@@ -1,5 +1,6 @@
 #ifndef STATS_H
 #define STATS_H
+#define SECONDS_IN_MINUTE 60
 
 #define NO_RECORD (-1)   // рекорд скорости этажа ещё не поставлен
 
@@ -17,5 +18,6 @@ typedef struct {
 
 void stats_init(Stats* s);
 void stats_record_max(int* record, int value);
-
+void stats_record_best_time(int* record, int seconds);
+void stats_print(const Stats* s, int play_seconds);
 #endif

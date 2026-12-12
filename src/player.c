@@ -24,6 +24,7 @@ Player* create_player(const char* name) { //выделяем память под
     p->attack_bonus = 0;
     p->defense_bonus = 0;
     stats_init(&p->stats);
+    p->session_start = real_now();
     backpack_init(&p->backpack);
     return p;
 }
@@ -32,6 +33,7 @@ void destroy_player(Player* p) {
     if (p == NULL) {
         return;
     }
+    stats_print(&p->stats, player_play_time(p));
     printf("Память структуры по адресу %p освобождена\n", (void*)p);
     free(p);
 }
@@ -82,4 +84,8 @@ int player_defense(const Player* p) {
 void reset_bonuses(Player* p) {
     p->attack_bonus = 0;
     p->defense_bonus = 0;
+}
+// всего секунд в игре. прошлые сессии + текущая
+int player_play_time(const Player* p) {
+    return p->stats.total_play_time + seconds_since(p->session_start);
 }
