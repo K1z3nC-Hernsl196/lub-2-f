@@ -23,6 +23,7 @@ Player* create_player(const char* name) { //выделяем память под
     p->defense = START_DEFENSE;
     p->attack_bonus = 0;
     p->defense_bonus = 0;
+    stats_init(&p->stats);
     backpack_init(&p->backpack);
     return p;
 }

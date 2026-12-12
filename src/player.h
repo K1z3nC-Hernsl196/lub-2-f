@@ -2,6 +2,7 @@
 #define PLAYER_H
 #include "utils.h"   // нужен для типа GameTime
 #include "backpack.h"
+#include "stats.h"
 #define START_HP 100
 #define START_STAMINA 50
 #define START_GOLD 0
@@ -22,6 +23,7 @@ typedef struct {
     int defense;
     int attack_bonus;    // бонус от фонтана (до конца этажа)
     int defense_bonus;
+    Stats stats; 
     Backpack backpack;
 } Player;
 

@@ -116,6 +116,7 @@ static int descend(Map** map, Player* p, GameTime* t, Entity** entities, int* co
         return 0;
     }
     reset_bonuses(p);   // эффекты фонтана действуют до конца этажа
+    stats_record_max(&p->stats.max_floor, next_floor);
 
     spend_stamina(p, FLOOR_STAMINA_COST);
     advance_time(t, FLOOR_TIME_COST);
@@ -152,6 +153,7 @@ static void act_pickup(Player* p, Map* m, Entity* t, char* event) {
     remove_entity(t, m);
     p->x = t->x;
     p->y = t->y;
+    p->stats.heals++;
     if (t->type == ENT_HEAL) {
         p->hp += HEAL_AMOUNT;
         if (p->hp > p->max_hp) {
@@ -177,11 +179,13 @@ static void act_pickup(Player* p, Map* m, Entity* t, char* event) {
 static void act_resource(Player* p, Map* m, Entity* t, const ItemCatalog* c,
     RunStats* st, char* event) {
     int dmg = player_attack(p);
+    stats_record_max(&p->stats.max_damage_dealt, dmg);
     if (!hit_resource(t, m, dmg)) {
         snprintf(event, EVENT_LEN, "Вы ударили %c на %d, осталось %d", t->symbol, dmg, t->hp);
         return;
     }
     st->resources++;
+    p->stats.resources++;
     if (backpack_add(&p->backpack, t->drop_item_id)) {
         snprintf(event, EVENT_LEN, "Вы разрушили объект и получили: %s!",
             item_name(c, t->drop_item_id));
@@ -195,10 +199,12 @@ static void act_resource(Player* p, Map* m, Entity* t, const ItemCatalog* c,
 static void act_fight(Player* p, Map* m, Entity* t, const ItemCatalog* c,
     RunStats* st, char* event) {
     int dmg = calc_damage(player_attack(p), t->defense);
+    stats_record_max(&p->stats.max_damage_dealt, dmg);
     t->hp -= dmg;
     if (t->hp <= 0) {
         remove_entity(t, m);
         st->monsters++;
+        p->stats.monsters++;
         int gold = MONSTER_GOLD * m->floor;
         p->gold += gold;
         if (rand() % PERCENT_FULL < TROPHY_CHANCE && backpack_add(&p->backpack, t->drop_item_id)) {
@@ -211,6 +217,7 @@ static void act_fight(Player* p, Map* m, Entity* t, const ItemCatalog* c,
         return;
     }
     int back = calc_damage(t->attack, player_defense(p));
+    stats_record_max(&p->stats.max_damage_taken, back);
     p->hp -= back;
     if (p->hp < 0) {
         p->hp = 0;
@@ -258,6 +265,7 @@ void start_adventure(Player* player, GameTime* time, const ItemCatalog* catalog)
     char event[EVENT_LEN] = EVENT_START;
     int need_clear = 1;   // 0 - не стирать экран, чтобы прочитать сообщения
     RunStats stats = { time->day, 0, 0 };
+    stats_record_max(&player->stats.max_floor, map->floor);
 
     while (1) {
         // отрисовка
@@ -308,6 +316,7 @@ void start_adventure(Player* player, GameTime* time, const ItemCatalog* catalog)
             continue;
         }
         spend_stamina(player, step_cost(player));
+        player->stats.steps++;
         if (abs(player->x - old_x) + abs(player->y - old_y) > 1) {
             snprintf(event, sizeof(event), "Вы проскользили по льду");
         }
