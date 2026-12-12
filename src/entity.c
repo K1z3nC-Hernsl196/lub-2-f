@@ -1,7 +1,7 @@
-#include <stdio.h>
-#include <stdlib.h>
 #include "entity.h"
 #include "map.h"
+#include <stdlib.h>
+#include <stdio.h>
 
 // сколько на карте деревьев и камней
 static int count_resources(const Map* m) {
@@ -36,7 +36,7 @@ static void set_resource(Entity* e, EntityType type, char symbol,
     e->is_alive = 1;
 }
 
-// ставит объект на случайную свободную клетку: 1 - поставили, 0 - не нашли место
+// ставит объект на случайную свободную клетку
 static int place_one(Map* m, const Player* p, Entity* e, EntityType type, char symbol,
     int hp, int attack, int defense, int drop) {
     for (int i = 0; i < MAX_PLACE_TRIES; i++) {
@@ -84,6 +84,7 @@ Entity* create_entities(Map* m, const Player* p, int* count) {
     for (int i = 0; i < heals; i++) {
         n += place_one(m, p, &arr[n], ENT_HEAL, CELL_HEAL, HEAL_HP, 0, 0, Empty);
     }
+    // вариант 2: по одному фонтану и кристаллу на этаж
     n += place_one(m, p, &arr[n], ENT_FOUNTAIN, CELL_FOUNTAIN, HEAL_HP, 0, 0, Empty);
     n += place_one(m, p, &arr[n], ENT_CRYSTAL, CELL_CRYSTAL, HEAL_HP, 0, 0, Empty);
 
@@ -109,13 +110,13 @@ Entity* find_entity(Entity* arr, int count, int x, int y) {
     return NULL;
 }
 
-// объект исчезает: клетка снова пустая, в массиве он помечен как неживой
+// убирает объект с карты и помечает его в массиве
 void remove_entity(Entity* e, Map* m) {
     e->is_alive = 0;
     m->cells[e->y][e->x] = CELL_FLOOR;
 }
 
-// удар по дереву или камню: 1 - разрушен, 0 - ещё стоит
+// удар по дереву или камню: 1 - объект разрушен, 0 - ещё стоит
 int hit_resource(Entity* e, Map* m, int damage) {
     e->hp -= damage;
     if (e->hp > 0) {
