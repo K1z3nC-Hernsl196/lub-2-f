@@ -10,6 +10,7 @@
 #include "backpack.h"
 #include "adventure.h"
 #include "files.h"
+#include "save.h"
 
 // пункты главного меню
 enum MenuItem {
@@ -22,7 +23,9 @@ enum MenuItem {
     MENU_DIARY,
     MENU_DIALOGS,
     MENU_ADVENTURE,
-    MENU_STATS
+    MENU_STATS,
+    MENU_SAVE,
+    MENU_LOAD
 };
 
 // пункты подменю времени
@@ -155,6 +158,17 @@ static void inventory_menu(Player* player, const ItemCatalog* catalog) {
     }
 }
 
+void load_game(Player** player, GameTime* game_time) {
+    Player* loaded = load_player(game_time, SAVE_FILE);
+    if (loaded == NULL) {
+        printf("Файл %s не найден или повреждён. Загрузка отменена.\n", SAVE_FILE);
+        return;
+    }
+    destroy_player(*player);   // старого героя освобождаем только после успешной загрузки
+    *player = loaded;
+    printf("Герой %s загружен!\n", loaded->name);
+}
+
 int main(void) {
 #ifdef _WIN32
     SetConsoleOutputCP(CP_UTF8);   //   gcc -Wall src/*.c -o game   запуск на линуксе
@@ -181,8 +195,10 @@ int main(void) {
             "[7] Диалоги НПС\n"
             "[8] Поход\n"
             "[9] Показать статистику\n"
+            "[10] Сохранить персонажа (S)\n"
+            "[11] Загрузить персонажа (L)\n"
             "[0] Выход\n");
-        int choice = read_int("Выберите действие: ", MENU_EXIT, MENU_STATS);
+        int choice = read_int("Выберите действие: ", MENU_EXIT, MENU_LOAD);
 
         switch (choice) {
 
@@ -239,6 +255,20 @@ int main(void) {
             if (require_player(player)) {
                 stats_print(&player->stats, player_play_time(player));
             }
+            break;
+        case MENU_SAVE:
+            if (require_player(player)) {
+                if (save_player(player, &game_time, SAVE_FILE)) {
+                    printf("Игра сохранена в %s\n", SAVE_FILE);
+                }
+                else {
+                    printf("Не удалось записать %s\n", SAVE_FILE);
+                }
+            }
+            break;
+
+        case MENU_LOAD:
+            load_game(&player, &game_time);
             break;
         }
     }
