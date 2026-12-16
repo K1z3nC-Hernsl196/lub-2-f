@@ -3,8 +3,10 @@
 #ifdef _WIN32
 #include <windows.h>
 #endif
+#define MENU_INPUT_LEN 16
 #include <stdlib.h>
 #include <time.h>
+#include <string.h>
 #include "player.h"
 #include "utils.h"
 #include "backpack.h"
@@ -168,11 +170,40 @@ void load_game(Player** player, GameTime* game_time) {
     *player = loaded;
     printf("Герой %s загружен!\n", loaded->name);
 }
+// читает пункт главного меню: номер или буква S, L, P
+static int read_main_choice(void) {
+    char buf[MENU_INPUT_LEN];
+    while (1) {
+        printf("Выберите действие: ");
+        if (fgets(buf, sizeof(buf), stdin) == NULL) {
+            return MENU_EXIT;   // ввод закрыт
+        }
+        if (strchr(buf, '\n') == NULL) {
+            clear_input();      // слишком длинный ввод: выбрасываем остаток
+        }
+        buf[strcspn(buf, "\r\n")] = '\0';
 
-int main(void) {
+        // одна буква: быстрые клавиши
+        if (buf[0] != '\0' && buf[1] == '\0') {
+            switch (buf[0]) {
+            case 's': case 'S': return MENU_SAVE;
+            case 'l': case 'L': return MENU_LOAD;
+            case 'p': case 'P': return MENU_STATS;
+            }
+        }
+        // иначе это должно быть число от 0 до MENU_LOAD
+        char* end;
+        long value = strtol(buf, &end, 10);
+        if (end != buf && *end == '\0' && value >= MENU_EXIT && value <= MENU_LOAD) {
+            return (int)value;
+        }
+        printf("Введите номер пункта (0-%d) или букву S, L, P.\n", MENU_LOAD);
+    }
+}
+int main(int argc, char* argv[]) { //argc это количество аргументов вместе с именем программы, а argv массив строк: argv[0] имя программы, argv[1] первый аргумент.
 #ifdef _WIN32
-    SetConsoleOutputCP(CP_UTF8);   //   gcc -Wall src/*.c -o game   запуск на линуксе
-                                   //   . / game
+    SetConsoleOutputCP(CP_UTF8);   
+                                   
     SetConsoleCP(CP_UTF8);       
 #endif
     srand((unsigned int)time(NULL));
@@ -182,6 +213,16 @@ int main(void) {
 
     Player* player = NULL;   // героя пока нет
     GameTime game_time = { START_DAY, MORNING_HOUR };
+    // быстрая загрузка: ./game save.txt
+    if (argc > 1) {
+        player = load_player(&game_time, argv[1]);
+        if (player == NULL) {
+            printf("Не удалось загрузить %s. Игра запущена без героя.\n", argv[1]);
+        }
+        else {
+            printf("Герой %s загружен из %s!\n", player->name, argv[1]);
+        }
+    }
     int running = 1;
 
     while (running) {
@@ -198,7 +239,7 @@ int main(void) {
             "[10] Сохранить персонажа (S)\n"
             "[11] Загрузить персонажа (L)\n"
             "[0] Выход\n");
-        int choice = read_int("Выберите действие: ", MENU_EXIT, MENU_LOAD);
+        int choice = read_main_choice();
 
         switch (choice) {
 
