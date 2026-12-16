@@ -24,6 +24,7 @@ typedef struct {
     int attack_bonus;    // бонус от фонтана (до конца этажа)
     int defense_bonus;
     Stats stats; 
+    long session_start;   // когда началась текущая сессия (в файл не пишется)
     Backpack backpack;
 } Player;
 
@@ -35,4 +36,5 @@ void buy_pouch(Player* p);
 int player_attack(const Player* p);
 int player_defense(const Player* p);
 void reset_bonuses(Player* p);
+int player_play_time(const Player* p);
 #endif

@@ -27,5 +27,7 @@ int  hours_until_night(const GameTime* t);
 void advance_time(GameTime* t, int hours);
 void wait_time(GameTime* t);
 void clear_screen(void);
+long real_now(void);                 // текущее реальное время, секунды
+int seconds_since(long start);       // сколько секунд прошло с момента start
 #endif 
 // UTILS_H — конец защиты от повторного подключения заголовочного файладключения заголовочного файла

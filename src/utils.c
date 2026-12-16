@@ -3,6 +3,7 @@
 #include <string.h>
 #include "utils.h"
 #include <stdlib.h>
+#include <time.h>
 
 // функция для очистки буфера ввода
 void clear_input(void) {
@@ -105,4 +106,13 @@ void clear_screen(void) {
 #else
     system("clear");
 #endif
+}
+// текущее реальное время в секундах
+long real_now(void) {
+    return (long)time(NULL);
+}
+
+// сколько секунд прошло с момента start
+int seconds_since(long start) {
+    return (int)difftime(time(NULL), (time_t)start);
 }

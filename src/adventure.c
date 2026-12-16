@@ -101,9 +101,10 @@ static void render(const Player* p, const Map* m, const GameTime* t,
 }
 
 // переход на следующий этаж: новая карта и новый массив сущностей
-static int descend(Map** map, Player* p, GameTime* t, Entity** entities, int* count) {
+int descend(Map** map, Player* p, GameTime* t, Entity** entities, int* count, long* floor_start) {
     int next_floor = (*map)->floor + 1;
-
+    stats_record_best_time(&p->stats.best_floor_time, seconds_since(*floor_start));
+    *floor_start = real_now();   // секундомер нового этажа
     destroy_entities(*entities);
     destroy_map(*map);
 
@@ -153,8 +154,8 @@ static void act_pickup(Player* p, Map* m, Entity* t, char* event) {
     remove_entity(t, m);
     p->x = t->x;
     p->y = t->y;
-    p->stats.heals++;
     if (t->type == ENT_HEAL) {
+        p->stats.heals++;
         p->hp += HEAL_AMOUNT;
         if (p->hp > p->max_hp) {
             p->hp = p->max_hp;
@@ -266,7 +267,7 @@ void start_adventure(Player* player, GameTime* time, const ItemCatalog* catalog)
     int need_clear = 1;   // 0 - не стирать экран, чтобы прочитать сообщения
     RunStats stats = { time->day, 0, 0 };
     stats_record_max(&player->stats.max_floor, map->floor);
-
+        long floor_start = real_now();   // секундомер первого этажа
     while (1) {
         // отрисовка
         render(player, map, time, event, need_clear);
@@ -325,7 +326,7 @@ void start_adventure(Player* player, GameTime* time, const ItemCatalog* catalog)
         }
 
         if (map->cells[player->y][player->x] == CELL_DOWN) {
-            if (!descend(&map, player, time, &entities, &entity_count)) {
+            if (!descend(&map, player, time, &entities, &entity_count, &floor_start)) {
                 printf("Не удалось создать этаж!\n");
                 return;
             }
