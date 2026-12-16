@@ -4,7 +4,7 @@
 #include "map.h"
 #include "entity.h"
 #include "files.h"
-
+#include "floorlog.h"
 #define STEP_STAMINA_COST      1    // шаг по карте
 #define FLOOR_STAMINA_COST     5    // переход на новый этаж
 #define FLOOR_TIME_COST        1    // часов на переход
@@ -99,10 +99,24 @@ static void render(const Player* p, const Map* m, const GameTime* t,
     print_map(m, p->x, p->y);
     printf("\nW/A/S/D - движение, Q - домой (только на лестнице U): ");
 }
-
+// куда смотрит ход: для строки в логе
+static const char* direction_name(int dx, int dy) {
+    if (dy < 0) {
+        return "север";
+    }
+    if (dy > 0) {
+        return "юг";
+    }
+    if (dx < 0) {
+        return "запад";
+    }
+    return "восток";
+}
 // переход на следующий этаж: новая карта и новый массив сущностей
-int descend(Map** map, Player* p, GameTime* t, Entity** entities, int* count, long* floor_start) {
+int descend(Map** map, Player* p, GameTime* t, Entity** entities, int* count, long* floor_start, FloorLog* flog) {
     int next_floor = (*map)->floor + 1;
+    floorlog_write(flog, "Переход на следующий уровень");
+    floorlog_close(flog);
     stats_record_best_time(&p->stats.best_floor_time, seconds_since(*floor_start));
     *floor_start = real_now();   // секундомер нового этажа
     destroy_entities(*entities);
@@ -116,6 +130,7 @@ int descend(Map** map, Player* p, GameTime* t, Entity** entities, int* count, lo
     if (*entities == NULL) {
         return 0;
     }
+    floorlog_open(flog, p->name, next_floor, p->x, p->y);   // лог нового этажа
     reset_bonuses(p);   // эффекты фонтана действуют до конца этажа
     stats_record_max(&p->stats.max_floor, next_floor);
 
@@ -268,6 +283,8 @@ void start_adventure(Player* player, GameTime* time, const ItemCatalog* catalog)
     RunStats stats = { time->day, 0, 0 };
     stats_record_max(&player->stats.max_floor, map->floor);
         long floor_start = real_now();   // секундомер первого этажа
+        FloorLog flog;
+        floorlog_open(&flog, player->name, map->floor, player->x, player->y);
     while (1) {
         // отрисовка
         render(player, map, time, event, need_clear);
@@ -288,6 +305,7 @@ void start_adventure(Player* player, GameTime* time, const ItemCatalog* catalog)
         if (direction == 'Q' || direction == 'q') {
             if (map->cells[player->y][player->x] == CELL_UP) {
                 printf("Вы вернулись домой с золотом: %d\n", player->gold);
+                floorlog_write(&flog, "Вернулись домой по лестнице U");
                 break;
             }
             snprintf(event, sizeof(event), "Домой можно уйти только с лестницы U!");
@@ -300,8 +318,10 @@ void start_adventure(Player* player, GameTime* time, const ItemCatalog* catalog)
             Entity* target = find_entity(entities, entity_count, player->x + dx, player->y + dy);
             if (target != NULL) {
                 interact(player, map, target, catalog, &stats, event);
+                floorlog_write(&flog, event);
                 if (is_exhausted(player, time)) {
                     printf("\n%s\n", event);
+                    floorlog_write(&flog, "Герой потерял сознание");
                     faint(player, time);
                     break;
                 }
@@ -324,9 +344,14 @@ void start_adventure(Player* player, GameTime* time, const ItemCatalog* catalog)
         else {
             snprintf(event, sizeof(event), "Вы сделали шаг");
         }
+        char step_text[EVENT_LEN];
+        snprintf(step_text, sizeof(step_text), "%s на %s",
+            (abs(player->x - old_x) + abs(player->y - old_y) > 1) ? "Проскользили" : "Шаг",
+            direction_name(dx, dy));
+        floorlog_write(&flog, step_text);
 
         if (map->cells[player->y][player->x] == CELL_DOWN) {
-            if (!descend(&map, player, time, &entities, &entity_count, &floor_start)) {
+            if (!descend(&map, player, time, &entities, &entity_count, &floor_start, &flog)) {
                 printf("Не удалось создать этаж!\n");
                 return;
             }
@@ -336,12 +361,14 @@ void start_adventure(Player* player, GameTime* time, const ItemCatalog* catalog)
 
         if (is_exhausted(player, time)) {
             printf("\n%s\n", event);
+            floorlog_write(&flog, "Герой потерял сознание");
             faint(player, time);
             break;
         }
     }
     write_adventure_report(player, stats.day, map->floor, stats.resources, stats.monsters);
     reset_bonuses(player);
+    floorlog_close(&flog);
     destroy_entities(entities);
     destroy_map(map);
 }
